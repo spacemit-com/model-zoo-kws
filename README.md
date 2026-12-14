@@ -76,31 +76,42 @@ SDK 构建的程序统一安装到 SDK 根目录的 `output/staging/bin/`，
 
 ### 2.3. 测试
 
-- **在 SDK 中验证**（2.3.1）：在 SpacemiT Robot SDK 工程内用 `mm` 编译，产物部署到 `output/staging`。
+- **在 SDK 中验证**（2.3.1）：使用 `mm` 编译，产物部署到 `output/staging`。
 - **独立构建下验证**（2.3.2）：在本目录下用 CMake 编译，不依赖完整 SDK。
 
 #### 2.3.1. 在 SDK 中验证
 
+在 AI SDK 仓库根目录运行：
+
 ```bash
 source build/envsetup.sh
-venv 3.13.12
-cd components/model_zoo/kws
-mm --with-deps
+(cd kws && mm --with-deps)
 ```
 
 构建完成后，除安装到 `output/staging` 外，wheel 包也会输出到 `output/dist/`，例如
 `output/dist/spacemit_kws-1.0.0-xxx.whl`。
 
-**运行**（先在 SDK 根目录 `source build/envsetup.sh`）：
+SDK 构建默认使用 `BUILD_KWS_MICROPHONE=AUTO`。如果当前构建环境找不到 SDK audio 或
+PortAudio，仍会构建核心库、文件 demo、stdin demo 和 Python 绑定。以前的构建缓存若将
+`BUILD_KWS_MICROPHONE` 设为 `ON`，可在 KWS 目录用 `mm -DBUILD_KWS_MICROPHONE=AUTO` 切回自动模式。
 
 ```bash
 kws_file_demo --wav your_16k.wav             # 回放一个 wav
+```
+
+在 Robot SDK 中需要麦克风和回放时，从 SDK 根目录先构建 audio，再显式启用麦克风模式：
+
+```bash
+source build/envsetup.sh
+venv 3.13.12
+(cd components/multimedia/audio && mm --with-deps)
+(cd components/model_zoo/kws && mm -DBUILD_KWS_MICROPHONE=ON)
 kws_stream_demo -l                         # audio 组件的输入/输出设备列表
 kws_stream_demo -i 0 -c 4 -t 30             # SPV 设备：4 通道采集，自动使用三麦波束
 # 默认持续到 Ctrl+C；-t 可限制秒数。设备索引以 -l 的结果为准。
 ```
 
-`kws_stream_demo` 默认通过 audio 组件的 `AudioCapture` 打开麦克风。
+启用麦克风模式后，`kws_stream_demo` 通过 audio 组件的 `AudioCapture` 打开麦克风。
 麦克风模式唤醒后，使用 `AudioPlayer` 播放
 `~/.cache/models/assets/audio/006_im_here.wav`（“我在”）。播放在独立任务中执行，
 不阻塞采集和推理，也不叠加重复应答。`-o N` 选择输出设备，`--ack-wav FILE`
@@ -129,8 +140,6 @@ curl -fL https://archive.spacemit.com/spacemit-ai/model_zoo/assets/audio/006_im_
     -o ~/.cache/models/assets/audio/006_im_here.wav
 ```
 
-SDK 构建默认启用 `BUILD_KWS_MICROPHONE`，需要先构建 audio（可用 `mm --with-deps`）。
-KWS 核心库、文件推理和 Python 绑定不依赖音频采集设备。
 仍需接收外部 PCM 流时，显式使用 `--stdin`；该模式默认不播放，
 可通过 `--ack-wav FILE` 启用。原有 `--ack CMD` 保留，指定后替代内置应答音：
 
