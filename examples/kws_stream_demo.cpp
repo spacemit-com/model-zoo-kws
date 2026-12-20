@@ -52,7 +52,7 @@ void usage() {
             "  --model-dir DIR        Model directory\n"
             "  --preset NAME          xiaojin or xiaojin-4mic\n"
             "  --keyword TEXT         Wake word\n"
-            "  --thr FLOAT            Detection threshold (default 0.3)\n"
+            "  --thr FLOAT            Fallback threshold if the keyword has none (default 0.3)\n"
             "  --holdoff-ms N         Wake cooldown (microphone default 0, stdin preset)\n"
             "  --partial-thr FLOAT    Also accept half the keyword above this score (0 = off)\n"
             "  --partial-wait-ms N    Wait for the full keyword before a partial fires (500)\n"
@@ -481,7 +481,7 @@ int main(int argc, char** argv) {
 #endif
     engine.SetCallback(callback);
     if (!engine.Start()) { std::cerr << engine.GetLastError() << std::endl; return 1; }
-    printf("engine: %s, thr %.2f, %d channel(s), beam %s, lookahead %d ms\n",
+    printf("engine: %s, fallback thr %.2f, %d channel(s), beam %s, lookahead %d ms\n",
             engine.GetEngineName().c_str(), config.threshold, channels,
             beam ? "on" : "off", engine.GetLookaheadMs());
     printf("wake cooldown: %d ms; each detection consumes its keyword history\n", config.holdoff_ms);

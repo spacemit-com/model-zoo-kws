@@ -106,6 +106,18 @@ bool allPresent(const ModelRelease& release, const fs::path& dir) {
     return true;
 }
 
+bool verifyFiles(const ModelRelease& release, const fs::path& dir, std::string* error) {
+    for (const auto& [file, expected] : release.file_sha256) {
+        const auto path = dir / file;
+        std::string actual;
+        if (fs::is_symlink(path) || !sha256Of(path.string(), &actual) || actual != expected) {
+            if (error) *error = "cannot verify SHA256 for " + path.string() + " (expected " + expected + ")";
+            return false;
+        }
+    }
+    return true;
+}
+
 }  // namespace
 
 ModelRelease defaultModelRelease() {
@@ -114,6 +126,23 @@ ModelRelease defaultModelRelease() {
     release.url = std::string(kArchiveBase) + release.name + ".tar.gz";
     release.sha256 = "9e3a6f3d2142dcc2f65077539906a840c3e911215febdf631645ecb11e5db5d7";
     release.required_files = {"cfsmn.bin", "beam_w.bin", "keywords.txt"};
+    return release;
+}
+
+std::optional<ModelRelease> cachedModelRelease(const std::string& cache_root, const std::string& model_dir) {
+    const fs::path root(cache_root);
+    if (!root.is_absolute()) return std::nullopt;
+    auto release = defaultModelRelease();
+    if (model_dir == (root / release.name).string()) return release;
+    release.name = "xiaojin-ft06j-s3e9-t070";
+    if (model_dir != (root / release.name).string()) return std::nullopt;
+    release.url = std::string(kArchiveBase) + release.name + ".tar.gz";
+    release.sha256 = "c45e8c6d842fe5ec8da6ccd95dd3354b9c5454a043c14e7cc0c0bbfea79e3de8";
+    release.file_sha256 = {
+        {"cfsmn.bin", "c6dfeb4ceecdda2010e3b7bb406fb4c298df9c039632b0d1314526d8af21cf7b"},
+        {"beam_w.bin", "0f03b41c4ac68500a466c69e4187a9f434777658decb259673257b67039d605a"},
+        {"keywords.txt", "e4b5873b0cf54d5d3554d744f91c450adc647a40c3ebb4464ea14e8feead5ea0"},
+    };
     return release;
 }
 
@@ -127,16 +156,17 @@ bool modelDownloadEnabled() {
 
 namespace {
 
-bool ensureModelImpl(const ModelRelease& release, const std::string& model_dir, std::string* error) {
+bool ensureModelImpl(const ModelRelease& release, const std::string& model_dir, std::string* error, bool download) {
     const auto fail = [error](const std::string& message) {
         if (error) *error = message;
         return false;
     };
     const fs::path dir(model_dir);
-    if (allPresent(release, dir)) return true;
     if (release.name.empty() || release.required_files.empty() || !isSha256(release.sha256)) {
         return fail("invalid model release");
     }
+    if (allPresent(release, dir)) return verifyFiles(release, dir, error);
+    if (!download) return fail("incomplete model in " + model_dir + " (KWS_MODEL_DOWNLOAD disabled)");
 
     std::error_code ec;
     const fs::path parent = dir.has_parent_path() ? dir.parent_path() : fs::path(".");
@@ -187,6 +217,7 @@ bool ensureModelImpl(const ModelRelease& release, const std::string& model_dir, 
         }
     }
 
+    if (!verifyFiles(release, source, error)) return false;
     fs::create_directories(dir, ec);
     if (ec) return fail("cannot create " + model_dir + ": " + ec.message());
     const fs::path marker = release.required_files.front();
@@ -208,9 +239,9 @@ bool ensureModelImpl(const ModelRelease& release, const std::string& model_dir, 
 
 }  // namespace
 
-bool ensureModel(const ModelRelease& release, const std::string& model_dir, std::string* error) {
+bool ensureModel(const ModelRelease& release, const std::string& model_dir, std::string* error, bool download) {
     try {
-        return ensureModelImpl(release, model_dir, error);
+        return ensureModelImpl(release, model_dir, error, download);
     } catch (const std::exception& e) {
         if (error) *error = std::string("model install failed: ") + e.what();
         return false;

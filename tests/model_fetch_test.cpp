@@ -56,11 +56,28 @@ kws::ModelRelease fixtureRelease(const std::string& archive, const std::string& 
 }  // namespace
 
 int main(int argc, char** argv) {
-    require(argc == 4, "usage: model_fetch_test <fixture.tar.gz> <sha256> <work dir>");
+    require(argc == 8, "usage: model_fetch_test <archive> <sha256> <work dir> <name> <sha> <go2-name> <go2-sha>");
     const std::string archive = fs::absolute(argv[1]).string();
     const std::string sha256 = argv[2];
     const fs::path work = fs::absolute(argv[3]);
     std::string error;
+
+    const std::string root = work.string() + "/";
+    const std::string go2_dir = root + argv[6];
+    const auto generic = kws::cachedModelRelease(root, root + argv[4]);
+    const auto go2 = kws::cachedModelRelease(root, go2_dir);
+    require(generic && generic->name == "xiaojin-v1" && generic->sha256 == argv[5] &&
+            generic->name == kws::defaultModelRelease().name, "the generic default must match CMake");
+    require(go2 && go2->name == argv[6] && go2->sha256 == argv[7] && go2->file_sha256.size() == 3 &&
+            go2->url == "https://archive.spacemit.com/spacemit-ai/model_zoo/kws/" + go2->name + ".tar.gz",
+            "the pinned Go2 release must match CMake");
+    require(!kws::cachedModelRelease(root, root + "unregistered") &&
+            !kws::cachedModelRelease(root, root + "custom/" + go2->name) &&
+            !kws::cachedModelRelease("relative", "relative/" + go2->name),
+            "never download an unregistered or custom path");
+    require(!kws::ensureModel(*go2, go2_dir, &error, false) && !fs::exists(go2_dir) &&
+            error.find("disabled") != std::string::npos, "offline missing model must not download");
+    error.clear();
 
     // A missing model is downloaded, verified and installed, extra package files included.
     const fs::path installed = work / "installed";
@@ -76,6 +93,14 @@ int main(int argc, char** argv) {
     error.clear();
     require(kws::ensureModel(unreachable, installed.string(), &error), "complete model must not download");
     require(error.empty(), "no error for a complete model");
+
+    auto pinned = fixtureRelease(archive, sha256);
+    pinned.file_sha256["cfsmn.bin"] = std::string(64, '0');
+    require(!kws::ensureModel(pinned, installed.string(), &error, false) &&
+            error.find("cfsmn.bin") != std::string::npos, "reject wrong cached weights offline");
+    require(!kws::ensureModel(pinned, (work / "bad-content").string(), &error) &&
+            !fs::exists(work / "bad-content"), "reject wrong unpacked weights before installing");
+    error.clear();
 
     // A partial directory gets the whole package again.
     fs::remove(installed / "cfsmn.bin");

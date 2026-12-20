@@ -36,10 +36,12 @@ struct KwsKeyword {
 
 ### KwsConfig
 
+C++ 和 Python 都用 `model_dir` 选择模型。默认使用通用版。指定 `~/.cache/models/kws/xiaojin-ft06j-s3e9-t070` 可用 Go2 微调版。两种标准目录缺文件时自动下载并核对 SHA256，设置 `KWS_MODEL_DOWNLOAD=0` 关闭下载。其他路径只读本地文件。Go2 的标准缓存还会在加载时核对权重、波束系数和词表，校验失败不会回退到通用版。
+
 ```cpp
 struct KwsConfig {
     KwsBackendType backend = KwsBackendType::CFSMN;
-    std::string model_dir;                 // 空 → $KWS_MODEL_DIR → ~/.cache/models/kws/xiaojin-v1（仅默认目录缺失时自动下载）
+    std::string model_dir;                 // 空 → $KWS_MODEL_DIR → ~/.cache/models/kws/xiaojin-v1
     std::vector<KwsKeyword> keywords;      // 空 → 用模型目录里的全部关键词
 
     int sample_rate = 16000;
@@ -342,7 +344,7 @@ Python 侧对应 `engine.initialized` 与 `engine.last_error`。常见错误：
 | 错误 | 含义 |
 | --- | --- |
 | `Model weights not found: <path>/cfsmn.bin` | 非默认目录里没有模型、`model_dir` 指错，或 `KWS_MODEL_DOWNLOAD=0` |
-| `Model download failed: <详情>` | 默认目录自动下载失败：无网络、缺 `curl`/`tar`/`sha256sum`，或 SHA256 不符 |
+| `Model download failed: <详情>` | 标准缓存的下载或校验失败，检查网络、工具依赖和 SHA256 |
 | `Keyword '<text>' has no token ids` | 关键词不在 `keywords.txt` 里，也没有显式给 `token_ids` |
 | `cFSMN backend only supports 16 kHz` | 采样率不是 16000 |
 | `beamforming needs 3 channels from beam_first_channel on` | 通道数不够开波束 |
