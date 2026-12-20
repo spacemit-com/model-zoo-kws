@@ -3,28 +3,30 @@
 #
 # 模型很小（约 3 MB：cFSMN 权重 + 波束系数 + 关键词表），不进 git，构建时下载到
 # ~/.cache/models/kws/<name>。默认只使用本地模型；-DKWS_MODEL_FETCH_OFF=OFF 时下载并校验
-# SHA256（默认包已预置，其他包须提供 KWS_MODEL_SHA256）。
+# SHA256（通用和 Go2 版本已预置，其他包须提供 KWS_MODEL_SHA256）。
 
 if(DEFINED _FETCH_KWS_MODEL_LOADED)
   return()
 endif()
 set(_FETCH_KWS_MODEL_LOADED ON)
 
-# 发布包 archive.spacemit.com/spacemit-ai/model_zoo/kws/<name>.tar.gz；SHA256 只对默认包预置。
+# 发布包 archive.spacemit.com/spacemit-ai/model_zoo/kws/<name>.tar.gz
 set(_KWS_DEFAULT_MODEL_NAME "xiaojin-v1")
 set(_KWS_DEFAULT_MODEL_SHA256 "9e3a6f3d2142dcc2f65077539906a840c3e911215febdf631645ecb11e5db5d7")
+set(_KWS_GO2_MODEL_NAME "xiaojin-ft06j-s3e9-t070")
+set(_KWS_GO2_MODEL_SHA256 "c45e8c6d842fe5ec8da6ccd95dd3354b9c5454a043c14e7cc0c0bbfea79e3de8")
 if(NOT DEFINED KWS_MODEL_NAME)
   set(KWS_MODEL_NAME "${_KWS_DEFAULT_MODEL_NAME}")
 endif()
 if(NOT KWS_MODEL_NAME MATCHES "^[A-Za-z0-9_-]+$")
   message(FATAL_ERROR "Invalid KWS_MODEL_NAME")
 endif()
+# Do not reuse the previous release's digest on a reconfigure with a different name.
 if(KWS_MODEL_NAME STREQUAL _KWS_DEFAULT_MODEL_NAME)
-  set(_kws_sha256_default "${_KWS_DEFAULT_MODEL_SHA256}")
-else()
-  set(_kws_sha256_default "")
+  set(KWS_MODEL_SHA256 "${_KWS_DEFAULT_MODEL_SHA256}")
+elseif(KWS_MODEL_NAME STREQUAL _KWS_GO2_MODEL_NAME)
+  set(KWS_MODEL_SHA256 "${_KWS_GO2_MODEL_SHA256}")
 endif()
-set(KWS_MODEL_SHA256 "${_kws_sha256_default}" CACHE STRING "SHA256 of the approved KWS model archive")
 
 set(_KWS_MODEL_URL "https://archive.spacemit.com/spacemit-ai/model_zoo/kws/${KWS_MODEL_NAME}.tar.gz")
 set(_KWS_ARCHIVE_SUBDIR "${KWS_MODEL_NAME}")

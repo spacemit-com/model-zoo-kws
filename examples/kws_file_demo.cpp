@@ -122,7 +122,7 @@ int main(int argc, char** argv) {
     const auto& keywords = engine.GetKeywords();
     printf("engine  : %s, keywords:", engine.GetEngineName().c_str());
     for (const auto& k : keywords) printf(" %s", k.c_str());
-    printf(", thr %.2f, lookahead %d ms, beam %s\n", config.threshold,
+    printf(", fallback thr %.2f, lookahead %d ms, beam %s\n", config.threshold,
             engine.GetLookaheadMs(), use_beam ? "on" : "off");
 
     const size_t hop = 160;

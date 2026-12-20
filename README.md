@@ -29,9 +29,16 @@ pip install pybind11 numpy
 
 ### 2.2. 提供模型
 
-模型不进 git，发布包为 `xiaojin-v1`（约 2.3 MB），默认目录 `~/.cache/models/kws/xiaojin-v1`。
-默认目录缺文件时，第一次初始化引擎会自动把发布包下载到该目录：先核对预置的 SHA256 再解包，
-需要 `curl`、`tar`、`sha256sum`（或 `shasum`）命令和能访问 archive.spacemit.com 的网络。
+权重独立发布。未指定目录时使用 `~/.cache/models/kws/xiaojin-v1`。下列标准目录缺文件时，首次初始化引擎会按目录名下载对应发布包，先核对预置的 SHA256 再解包。
+
+| 版本 | 相对于 `~/.cache/models/kws/` 的目录 | 适用场景 |
+| --- | --- | --- |
+| 通用默认 | `xiaojin-v1` | 原有应用 |
+| Go2 微调 | `xiaojin-ft06j-s3e9-t070` | “小进小进”，词表阈值 0.70，含易混词否决 |
+
+Go2 可设置 `KWS_MODEL_DIR="$HOME/.cache/models/kws/xiaojin-ft06j-s3e9-t070"`，也可将同一路径传给 C++ 或 Python 的 `model_dir`。显式参数优先。Go2 版本加载时还核验权重、波束系数和词表，校验失败会报错。自定义词表请复制到标准缓存以外的目录再修改。
+
+自动下载需要 `curl`、`tar`、`sha256sum`（或 `shasum`）命令和能访问 archive.spacemit.com 的网络。Go2 标准缓存离线核验也需要 SHA256 工具。
 下载期间初始化会等待：离线时约 1~11 s 后报下载失败，传输卡住时最多约 2 分钟。
 设 `KWS_MODEL_DOWNLOAD=0` 可关闭自动下载（离线环境，或要确认运行时不联网时），缺模型时立即报错。
 
@@ -40,6 +47,8 @@ pip install pybind11 numpy
 ```bash
 # 方式一：配置时下载，校验 TLS 与 CMake 中预置的 SHA256
 cmake -B build -S . -DKWS_MODEL_FETCH_OFF=OFF
+# 预取 Go2 版本时指定目录名。运行时仍需选用该目录。
+cmake -B build-go2 -S . -DKWS_MODEL_FETCH_OFF=OFF -DKWS_MODEL_NAME=xiaojin-ft06j-s3e9-t070
 
 # 方式二：手动下载并核对 md5
 mkdir -p ~/.cache/models/kws && cd ~/.cache/models/kws
@@ -64,7 +73,7 @@ export KWS_MODEL_DIR="$HOME/.cache/models/kws/xiaojin-ft02"
 # 也可使用 --model-dir 或 KwsConfig::model_dir
 ```
 
-只有默认目录会自动下载；其他目录须已包含 `cfsmn.bin`、`beam_w.bin`、`keywords.txt`。
+只有上表列出的标准缓存路径会自动下载。其他目录须已包含 `cfsmn.bin`、`beam_w.bin`、`keywords.txt`。
 SDK 构建的程序统一安装到 SDK 根目录的 `output/staging/bin/`，
 源码仍在 `components/model_zoo/kws/`。训练数据、checkpoint 和实验记录由训练仓库管理。
 配置时下载失败不会被报告成模型就绪；没有模型也可以编译库、运行合成权重回归测试。

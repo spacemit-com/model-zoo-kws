@@ -203,21 +203,22 @@ ErrorInfo CfsmnBackend::initialize(const KwsConfig& config) {
     if (source_channel_ >= config_.num_channels)
         return ErrorInfo::error(ErrorCode::INVALID_CONFIG, "Source channel is out of range");
 
-    const ModelRelease release = defaultModelRelease();
-    const std::string default_dir = expandUser(kModelCacheDir + release.name);
+    const std::string cache_root = expandUser(kModelCacheDir);
     std::string model_dir = config_.model_dir;
     if (model_dir.empty()) {
         const char* env = std::getenv("KWS_MODEL_DIR");
-        model_dir = env ? env : default_dir;
+        model_dir = env ? env : cache_root + defaultModelRelease().name;
     }
     model_dir = expandUser(model_dir);
     while (model_dir.size() > 1 && model_dir.back() == '/') model_dir.pop_back();
     config_.model_dir = model_dir;
 
-    // 只有默认目录会自动下载：其他目录的内容我们不知道该从哪里来。
-    if (model_dir == default_dir && modelDownloadEnabled()) {
+    // Keep arbitrary local paths offline. Pinned releases are verified even when offline.
+    const auto release = cachedModelRelease(cache_root, model_dir);
+    const bool download = modelDownloadEnabled();
+    if (release && (download || !release->file_sha256.empty())) {
         std::string fetch_error;
-        if (!ensureModel(release, model_dir, &fetch_error)) {
+        if (!ensureModel(*release, model_dir, &fetch_error, download)) {
             return ErrorInfo::error(ErrorCode::MODEL_NOT_FOUND, "Model download failed", fetch_error);
         }
     }

@@ -17,12 +17,8 @@ trap 'rm -rf "${work}"' EXIT
 cmake_file="${module_dir}/cmake/FetchKwsModel.cmake"
 cmake_name="$(sed -n 's/^set(_KWS_DEFAULT_MODEL_NAME "\(.*\)")$/\1/p' "${cmake_file}")"
 cmake_sha="$(sed -n 's/^set(_KWS_DEFAULT_MODEL_SHA256 "\(.*\)")$/\1/p' "${cmake_file}")"
-if [[ -z "${cmake_name}" || -z "${cmake_sha}" ]] ||
-    ! grep -q "release.name = \"${cmake_name}\";" "${module_dir}/src/model_fetch.cpp" ||
-    ! grep -q "release.sha256 = \"${cmake_sha}\";" "${module_dir}/src/model_fetch.cpp"; then
-  echo "defaultModelRelease() in src/model_fetch.cpp must match ${cmake_file}" >&2
-  exit 1
-fi
+go2_name="$(sed -n 's/^set(_KWS_GO2_MODEL_NAME "\(.*\)")$/\1/p' "${cmake_file}")"
+go2_sha="$(sed -n 's/^set(_KWS_GO2_MODEL_SHA256 "\(.*\)")$/\1/p' "${cmake_file}")"
 
 mkdir -p "${artifact_dir}"
 "${CXX:-c++}" -std=c++17 -O1 -Wall -Wextra -Werror \
@@ -44,4 +40,5 @@ else
   sha="$(shasum -a 256 "${work}/fixture-v1.tar.gz" | cut -d' ' -f1)"
 fi
 
-"${binary}" "${work}/fixture-v1.tar.gz" "${sha}" "${work}/run"
+"${binary}" "${work}/fixture-v1.tar.gz" "${sha}" "${work}/run" \
+  "${cmake_name}" "${cmake_sha}" "${go2_name}" "${go2_sha}"
